@@ -209,3 +209,21 @@ test("deselected branch is not evaluated or deleted after confirmation", async (
   assert.deepEqual(fixture.calls, ["delete:alpha"]);
   assert.doesNotMatch(fixture.lines.join("\n"), /beta/);
 });
+
+test("cleanup deletes a branch merged into base while a different unmerged branch is checked out", async (t) => {
+  const fixture = makeRepo(); t.after(fixture.cleanup);
+  git(fixture.dir, "checkout", "-q", "-b", "old");
+  commit(fixture.dir, "old.txt", "old\n", "old work");
+  git(fixture.dir, "checkout", "-q", "main");
+  git(fixture.dir, "merge", "-q", "--ff-only", "old");
+  git(fixture.dir, "checkout", "-q", "-b", "feature", "HEAD~1");
+  commit(fixture.dir, "feature.txt", "feature\n", "feature work");
+  const result = await runCliInteractive(fixture.dir, ["clean"], [
+    { waitFor: "Branches safe to delete:", input: "\r" },
+    { waitFor: "Delete 1 branch?", input: "y\r" }
+  ]);
+  assertExit(result, 0);
+  assert.match(result.stdout, /Deleted old/);
+  assert.doesNotMatch(refs(fixture.dir), /refs\/heads\/old /);
+  assert.match(refs(fixture.dir), /refs\/heads\/feature /);
+});
