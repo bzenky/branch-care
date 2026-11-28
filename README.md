@@ -5,8 +5,9 @@ Git branches.
 
 It identifies merged, stale, current, and protected branches, previews eligible
 cleanup candidates, and requires explicit confirmation before deleting selected
-branches. Local deletion uses Git's safe `branch -d` behavior. Remote deletion
-verifies server tips and applies the selected deletions atomically.
+branches. Local deletion rechecks that each branch is merged into the base and
+unchanged before removing it. Remote deletion verifies server tips and applies
+the selected deletions atomically.
 
 > [!IMPORTANT]
 > Branch Care V1 is the stable safety-first release. Use only the scoped npm package `@bzenky/branch-care`; the unscoped package name is not part of this project.
@@ -359,13 +360,15 @@ cannot change which branch the safety check inspects. Recovery ignores abandoned
 receipt temporary files during previews and removes them under the shared history
 lock before cleanup or undo.
 
-Branch Care uses the equivalent of:
+Immediately before each local deletion, Branch Care rechecks that the branch is still merged into the resolved base and that its tip still matches the commit saved for undo. It then runs the equivalent of:
 
 ```bash
-git branch -d -- <branch-name>
+git branch -D -- <branch-name>
 ```
 
-Local cleanup does not use forced deletion, delete remote branches, fetch, or prune. Only explicit `prune` and `clean --remote` modes perform their bounded network operations described above.
+Branch Care uses `-D` because `git branch -d` checks the branch against its upstream or the current branch, not the base. With `-d`, a branch merged into `main` would fail to delete while you are on an unrelated feature branch. Git still refuses to delete a branch that is checked out in any worktree.
+
+Local cleanup does not delete remote branches, fetch, or prune. Only explicit `prune` and `clean --remote` modes perform their bounded network operations described above.
 
 ## Exit codes
 

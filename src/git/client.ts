@@ -67,7 +67,7 @@ export class GitClient {
   }
 
   async deleteBranch(name: string): Promise<void> {
-    await this.run(["branch", "-d", "--", name]);
+    await this.run(["branch", "-D", "--", name]);
   }
 
   fetchPrune(repository: string, refspecs: readonly string[], dryRun: boolean): Promise<GitResult> {

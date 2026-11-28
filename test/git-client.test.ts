@@ -8,7 +8,7 @@ test("git arguments preserve hostile branch names", async () => {
   const runner: GitRunner = async (_cwd, args) => { calls.push([...args]); return { stdout: "", stderr: "" }; };
   const client = new GitClient("/tmp/repo", runner);
   await client.deleteBranch("-hostile branch name");
-  assert.deepEqual(calls, [["branch", "-d", "--", "-hostile branch name"]]);
+  assert.deepEqual(calls, [["branch", "-D", "--", "-hostile branch name"]]);
 });
 
 test("remote undo uses one atomic absence-leased push for every entry", async () => {

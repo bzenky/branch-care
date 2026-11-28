@@ -461,7 +461,8 @@ export class Repository {
     return { eligible: true };
   }
 
-  deleteBranch(name: string): Promise<void> {
-    return this.git.deleteBranch(name);
+  async deleteBranch(name: string, expectedOid: string): Promise<void> {
+    if ((await this.branchOid(name)) !== expectedOid) throw new RepositoryError("changed after revalidation");
+    await this.git.deleteBranch(name);
   }
 }

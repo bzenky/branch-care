@@ -17,7 +17,7 @@ export interface CleanPrompts {
 export interface CleanRepository {
   analyze(base?: string): Promise<RepositoryAnalysis>;
   revalidate(name: string, explicitBase?: string, olderThanDays?: number): Promise<Revalidation>;
-  deleteBranch(name: string): Promise<void>;
+  deleteBranch(name: string, expectedOid: string): Promise<void>;
   branchOid?(name: string): Promise<string>;
   remoteHeadOids?(destination: string): Promise<Map<string, string>>;
   resolveRemoteDeletionTarget?(remote?: string): Promise<RemoteDeleteTarget | undefined>;
@@ -116,8 +116,8 @@ export async function runClean(options: CleanOptions): Promise<number> {
       let receipt: UndoReceipt | undefined;
       if (options.history && eligible.length) receipt = await options.history.prepare("local", eligible);
       const deleted: string[] = [];
-      for (const { name } of eligible) {
-        try { await options.repository.deleteBranch(name); deleted.push(name); options.output.out(`Deleted ${name}`); }
+      for (const { name, oid } of eligible) {
+        try { await options.repository.deleteBranch(name, oid); deleted.push(name); options.output.out(`Deleted ${name}`); }
         catch (error) { options.output.err(`Failed ${name}: ${messageOf(error)}`); failed = true; }
       }
       const completed = receipt ? await options.history!.complete(receipt, new Set(deleted)) : undefined;

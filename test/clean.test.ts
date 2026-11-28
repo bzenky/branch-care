@@ -101,8 +101,10 @@ test("confirmation triggers per-branch safety revalidation", async (t) => {
   assert.ok(ancestryRead > baseRead, "ancestry was re-read after identity safety facts");
   assert.deepEqual(await repository.revalidate("release/1"), { eligible: false, reason: "is protected" });
   assert.equal(gitCalls.some((args) => args[0] === "branch" && args[1] === "-d"), false);
-  await repository.deleteBranch("alpha");
-  assert.deepEqual(gitCalls.at(-1), ["branch", "-d", "--", "alpha"]);
+  await assert.rejects(repository.deleteBranch("alpha", "0".repeat(40)), /changed after revalidation/);
+  assert.equal(gitCalls.some((args) => args[0] === "branch" && args[1] === "-D"), false);
+  await repository.deleteBranch("alpha", git(realFixture.dir, "rev-parse", "alpha"));
+  assert.deepEqual(gitCalls.at(-1), ["branch", "-D", "--", "alpha"]);
 });
 
 test("revalidation skips all five ineligible states", async () => {
@@ -149,7 +151,7 @@ test("eligible branch uses one safe delete invocation", async () => {
   const gitCalls: string[][] = [];
   const runner: GitRunner = async (_cwd, args) => { gitCalls.push([...args]); return { stdout: "", stderr: "" }; };
   await new GitClient("/tmp/repository", runner).deleteBranch("-topic with spaces");
-  assert.deepEqual(gitCalls, [["branch", "-d", "--", "-topic with spaces"]]);
+  assert.deepEqual(gitCalls, [["branch", "-D", "--", "-topic with spaces"]]);
 });
 
 test("partial deletion continues and exits one", async (t) => {
