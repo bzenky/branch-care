@@ -44,10 +44,10 @@ function runCliWithGitFailure(cwd: string, args: string[], failure: "remote-ref"
   const bin = makeEmptyDirectory("branch-care-fake-git-");
   const realGit = findExecutable("git");
   const predicate = failure === "remote-ref"
-    ? 'args[0] === "for-each-ref" && args.at(-1) === "refs/remotes/"'
+    ? 'args[0] === "for-each-ref" && args.at(-1) === "refs/remotes/" && !args.some((arg) => arg.startsWith("--merged="))'
     : failure === "local-ref"
-      ? 'args[0] === "for-each-ref" && args.at(-1) === "refs/heads/"'
-      : 'args[0] === "merge-base"';
+      ? 'args[0] === "for-each-ref" && args.at(-1) === "refs/heads/" && !args.some((arg) => arg.startsWith("--merged="))'
+      : 'args[0] === "for-each-ref" && args.some((arg) => arg.startsWith("--merged="))';
   const exitCode = failure === "ancestry" ? 2 : 1;
   const wrapper = writeNodeLauncher(bin.dir, "git", `const { spawnSync } = require("node:child_process");
 const args = process.argv.slice(2);

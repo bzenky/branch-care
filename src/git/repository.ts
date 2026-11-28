@@ -192,6 +192,11 @@ export class Repository {
     throw new RepositoryError("Unable to resolve a base branch. Specify an existing local branch with --base <branch>.");
   }
 
+  private async refsMergedInto(base: string, prefix: string): Promise<Set<string>> {
+    const stdout = (await this.git.run(["for-each-ref", `--merged=refs/heads/${base}`, "--format=%(refname)", prefix])).stdout;
+    return new Set(stdout.split("\n").filter(Boolean));
+  }
+
   private async isAncestor(branch: string, base: string): Promise<boolean> {
     try {
       await this.git.run(["merge-base", "--is-ancestor", branch, base]);
@@ -332,10 +337,11 @@ export class Repository {
     if (!inventory.defaultBranch) throw new RepositoryError(`Unable to resolve the default branch for remote '${target.name}'.`);
     const candidates: RemoteDeleteCandidate[] = [];
     const now = new Date();
+    const merged = await this.refsMergedInto(base.name, `refs/remotes/${target.name}/`);
     for (const branch of trackingBranches) {
       const protectedBranch = branch.branchName === inventory.defaultBranch
         || isProtectedBranch(branch.branchName, currentBranch, base.name, configuration.protectedBranches);
-      if (protectedBranch || !(await this.isAncestor(branch.oid, `refs/heads/${base.name}`))) continue;
+      if (protectedBranch || !merged.has(`refs/remotes/${target.name}/${branch.branchName}`)) continue;
       const serverOid = inventory.heads.get(branch.branchName);
       if (serverOid !== branch.oid) {
         throw new RepositoryError(`Remote state for '${branch.fullName}' differs from local tracking data. Run branch-care prune --remote ${target.name} and review again.`);
@@ -403,13 +409,14 @@ export class Repository {
     const [currentBranch, branches] = await Promise.all([this.currentBranch(), this.localBranches()]);
     this.ensureConfiguredBaseExists(configuration, branches);
     const base = await this.baseBranch(explicitBase, configuration.baseBranch, branches);
-    const facts = await Promise.all(branches.map(async (branch) => classifyBranch(branch, {
+    const merged = await this.refsMergedInto(base.name, "refs/heads/");
+    const facts = branches.map((branch) => classifyBranch(branch, {
       currentBranch,
       baseBranch: base.name,
-      merged: await this.isAncestor(`refs/heads/${branch.name}`, `refs/heads/${base.name}`),
+      merged: merged.has(`refs/heads/${branch.name}`),
       staleAfterDays: configuration.staleAfterDays,
       protectedPatterns: configuration.protectedBranches
-    })));
+    }));
     return {
       repositoryName: basename(root),
       baseBranch: base.name,
@@ -427,11 +434,12 @@ export class Repository {
     this.ensureConfiguredBaseExists(configuration, branches);
     const base = await this.baseBranch(explicitBase, configuration.baseBranch, branches);
     const now = new Date();
-    const facts = await Promise.all(remoteBranches.map(async (branch) => ({
+    const merged = await this.refsMergedInto(base.name, "refs/remotes/");
+    const facts = remoteBranches.map((branch) => ({
       ...branch,
       ageDays: ageInCompleteDays(branch.commitTimestamp, now),
-      isMerged: await this.isAncestor(`refs/remotes/${branch.name}`, `refs/heads/${base.name}`)
-    })));
+      isMerged: merged.has(`refs/remotes/${branch.name}`)
+    }));
     return {
       repositoryName: basename(root),
       baseBranch: base.name,

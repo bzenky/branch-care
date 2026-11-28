@@ -79,7 +79,7 @@ test("remote propagates ancestry failures", async (t) => {
   branch(fixture.dir, "topic");
   git(fixture.dir, "update-ref", "refs/remotes/origin/topic", "refs/heads/topic");
   const runner: GitRunner = async (cwd, args) => {
-    if (args[0] === "merge-base") throw new GitCommandError(args, { code: 2, stderr: "fatal: ancestry unavailable" });
+    if (args[0] === "for-each-ref" && args.some((arg) => arg.startsWith("--merged="))) throw new GitCommandError(args, { code: 2, stderr: "fatal: ancestry unavailable" });
     return nativeGitRunner(cwd, args);
   };
   await assert.rejects(new Repository(new GitClient(fixture.dir, runner)).analyzeRemote(), /ancestry unavailable/);
